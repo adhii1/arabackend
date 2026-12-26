@@ -18,6 +18,7 @@ const PORT = process.env.PORT || 3000;
 const allowedOrigins = [
   "https://ara-space-design-studioz.netlify.app",
   "http://localhost:3000",
+  "http://127.0.0.1:5173",
   "http://localhost:5173"
 ];
 
@@ -143,33 +144,9 @@ app.use(express.json());
 // PRODUCT CATALOG
 // ==========================================
 
-const catalog = {
-  "Lavender (Big Box)": 250,
-  "Jawadhu (Big Box)": 250,
-  "Hibiscus (Big Box)": 250,
-  "Jasmine (Big Box)": 250,
-  "Kewda (Big Box)": 250,
-  "Sugandh (Big Box)": 250,
-  "Sindhu (Big Box)": 250,
-  "Banaras (Big Box)": 250,
-  "Pineapple (Big Box)": 250,
-  "Sambrani (Big Box)": 250,
-  "Rose (Big Box)": 250,
-  "Sandalwood (Big Box)": 250,
-  "Kasturi (Big Box)": 250,
+const { products, quote } = require("./catalog");
 
-  "Jasmine (Small Box)": 189,
-  "Kewda (Small Box)": 189,
-  "Lavender (Small Box)": 189,
-  "Rose (Small Box)": 189,
-  "Sandalwood (Small Box)": 189,
-
-  "Sandalwood (Dhoop)": 189,
-  "Kewda (Dhoop)": 189,
-  "Rose (Dhoop)": 189,
-  "Lavender (Dhoop)": 189,
-  "Sindhu (Dhoop)": 189
-};
+app.get("/api/products", (req, res) => res.json(products));
 
 // ==========================================
 // SERVE STATIC FRONTEND
@@ -283,7 +260,7 @@ async function sendOrderEmail(orderData) {
     const cartHtml = orderData.cart
       .map((item) => {
         const price =
-          catalog[item.name] || 0;
+          item.price;
 
         return `
           <tr>
@@ -443,49 +420,13 @@ app.post(
         });
       }
 
-      const { cart } = req.body;
-
-      if (
-        !cart ||
-        !Array.isArray(cart) ||
-        cart.length === 0
-      ) {
-        return res.status(400).json({
-          error: "Cart is empty"
-        });
+      const orderQuote = quote(req.body.cart);
+      if (!orderQuote) {
+        return res.status(400).json({ error: "Invalid cart or quantity. Refresh the store and try again." });
       }
-
-      let totalAmountInINR = 0;
-
-      for (const item of cart) {
-        const itemPrice =
-          catalog[item.name];
-
-        if (!itemPrice) {
-          return res.status(400).json({
-            error:
-              `Product ${item.name} not found in catalog.`
-          });
-        }
-
-        if (
-          !Number.isInteger(item.qty) ||
-          item.qty < 1
-        ) {
-          return res.status(400).json({
-            error:
-              `Invalid quantity for ${item.name}.`
-          });
-        }
-
-        totalAmountInINR +=
-          itemPrice * item.qty;
-      }
-
-      const amountInPaise =
-        totalAmountInINR * 100;
-
+      const amountInPaise = orderQuote.amount;
       const options = {
+        notes: { cartDigest: orderQuote.digest },
         amount: amountInPaise,
         currency: "INR",
         receipt:
@@ -585,6 +526,17 @@ app.post(
         });
       }
 
+      const orderQuote = quote(cart);
+      if (!orderQuote || orderQuote.amount !== amount) {
+        return res.status(400).json({ error: "Invalid order total." });
+      }
+      const paidOrder = await razorpay.orders.fetch(razorpay_order_id);
+      // Orders opened before this release may not have a digest.
+      if (paidOrder.amount !== amount || paidOrder.currency !== "INR" ||
+          (paidOrder.notes?.cartDigest && paidOrder.notes.cartDigest !== orderQuote.digest)) {
+        return res.status(400).json({ error: "Order does not match the cart." });
+      }
+
       const orderData = {
         orderId:
           razorpay_order_id,
@@ -594,9 +546,9 @@ app.post(
 
         customer,
 
-        cart,
+        cart: orderQuote.items,
 
-        totalAmount: amount
+        totalAmount: orderQuote.amount
       };
 
       // Process in background
@@ -644,7 +596,9 @@ app.get("/api/health", (req, res) => {
 // START SERVER
 // ==========================================
 
-app.listen(
+module.exports = app;
+
+if (require.main === module) app.listen(
   PORT,
   "0.0.0.0",
   () => {
