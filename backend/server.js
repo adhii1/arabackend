@@ -588,6 +588,7 @@ app.get("/api/health", (req, res) => {
   res.json({
     success: true,
     message: "ARA backend is running",
+    productCount: products.length,
     timestamp: new Date().toISOString()
   });
 });
@@ -598,12 +599,11 @@ app.get("/api/health", (req, res) => {
 
 module.exports = app;
 
-if (require.main === module) app.listen(
-  PORT,
-  "0.0.0.0",
-  () => {
-    console.log(
-      `ARA backend running on port ${PORT}`
-    );
-  }
-);
+function start() {
+  return app.listen(PORT, "0.0.0.0", () => {
+    console.log(`ARA backend running on port ${PORT}`);
+  });
+}
+
+module.exports.start = start;
+if (require.main === module) start();

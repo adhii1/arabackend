@@ -1,0 +1,9 @@
+{
+  "name": "ara-render-entry",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm ci --prefix backend --omit=dev --no-audit --no-fund",
+    "start": "node server.js",
+    "test": "npm test --prefix backend"
+  }
+}
