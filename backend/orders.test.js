@@ -29,11 +29,11 @@ test("checkout binds the catalog quote to the gateway order", async (t) => {
   const products = await (await fetch(api + "products")).json();
   assert.equal(new Set(products.map((p) => p.category)).size, 5);
   const cart = [
-    { name: "Shiva Coin", qty: 2, price: 1 },
+    { name: "Rose (Big Box)", qty: 2, price: 1 },
     { name: "Rose (Small Box)", qty: 1 },
   ];
   const result = await (await post("create-order", { cart })).json();
-  assert.equal(result.amount, 78700);
+  assert.equal(result.amount, 68900);
   const payment = {
     razorpay_order_id: result.orderId,
     razorpay_payment_id: "pay_1",
@@ -49,7 +49,7 @@ test("checkout binds the catalog quote to the gateway order", async (t) => {
     post("verify-payment", { ...payment, ...changes });
   assert.equal((await verify({ amount: 1 })).status, 400);
   assert.equal(
-    (await verify({ cart: [{ name: "Lakshmi Coin", qty: 2 }, cart[1]] }))
+    (await verify({ cart: [{ name: "Lavender (Big Box)", qty: 2 }, cart[1]] }))
       .status,
     400,
   );

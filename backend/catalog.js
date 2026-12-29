@@ -8,8 +8,15 @@ if (
     (product) =>
       !product.name ||
       !product.image ||
-      !Number.isSafeInteger(product.price) ||
-      product.price < 1 ||
+      (product.price !== null &&
+        (!Number.isSafeInteger(product.price) || product.price < 1)) ||
+      (product.category === "idols" &&
+        (!Array.isArray(product.sizes) ||
+          !product.sizes.length ||
+          product.sizes.some(
+            (size) => !Number.isSafeInteger(size) || size < 1,
+          ) ||
+          new Set(product.sizes).size !== product.sizes.length)) ||
       !["coins", "idols", "big", "small", "cones"].includes(product.category),
   )
 )
@@ -24,13 +31,20 @@ function quote(cart) {
     const product = byName.get(line?.name);
     if (
       !product ||
-      seen.has(line.name) ||
+      product.price === null ||
+      (product.category === "idols"
+        ? !product.sizes.includes(line.size)
+        : line.size !== undefined) ||
       !Number.isSafeInteger(line.qty) ||
       line.qty < 1
     )
       return null;
-    seen.add(line.name);
-    items.push({ name: product.name, price: product.price, qty: line.qty });
+    const key = JSON.stringify([product.name, line.size]);
+    if (seen.has(key)) return null;
+    seen.add(key);
+    const item = { name: product.name, price: product.price, qty: line.qty };
+    if (line.size !== undefined) item.size = line.size;
+    items.push(item);
     amount += product.price * line.qty * 100;
   }
   if (!Number.isSafeInteger(amount)) return null;

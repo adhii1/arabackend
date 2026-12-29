@@ -145,6 +145,7 @@ app.use(express.json());
 // ==========================================
 
 const { products, quote } = require("./catalog");
+const itemLabel = item => item.size ? `${item.name} (${item.size}″)` : item.name;
 
 app.get("/api/products", (req, res) => res.json(products));
 
@@ -204,7 +205,7 @@ async function saveToGoogleSheets(orderData) {
           orderData.customer.address,
           orderData.cart
             .map(
-              (i) => `${i.name} (${i.qty})`
+              (i) => `${itemLabel(i)} (${i.qty})`
             )
             .join(", "),
           orderData.cart.reduce(
@@ -265,7 +266,7 @@ async function sendOrderEmail(orderData) {
         return `
           <tr>
             <td style="padding:8px;border:1px solid #ddd;">
-              ${item.name}
+              ${itemLabel(item)}
             </td>
 
             <td style="padding:8px;border:1px solid #ddd;text-align:center;">
